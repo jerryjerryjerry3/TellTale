@@ -32,6 +32,8 @@ class CheckResult:
     caption: str = ""  # caption for the chart, aimed at non-statisticians
     chart: dict | None = None
     flagged_rows: list[int] = field(default_factory=list)  # row positions in the dataset
+    # Groups (e.g. vendors) this check singles out: [{"group": ..., "reason": ..., ...}]
+    flagged_groups: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return _jsonable(asdict(self))

@@ -37,9 +37,9 @@ def main() -> None:
     for r in res.checks:
         where = r.column or "(dataset)"
         if r.status == "skipped":
-            print(f"  - {r.title:<34}{where:<14} skipped: {r.skip_reason}")
+            print(f"  - {r.title:<42}{where:<14} skipped: {r.skip_reason}")
         else:
-            print(f"  * {r.title:<34}{where:<14} {LEVEL_LABEL[r.level]}")
+            print(f"  * {r.title:<42}{where:<14} {LEVEL_LABEL[r.level]}")
             for line in textwrap.wrap(r.finding, 100):
                 print(f"      {line}")
 
