@@ -16,7 +16,33 @@ decides that something is fraud.
 - [x] Stage 2: date/ID/cross-column/over-time checks, payments profile
 - [x] Stage 3: anomaly model, explanations, JSON export
 - [x] Stage 4: validation metrics ("Methods Lab") + Chicago case study
-- [ ] Stages 5–8: website, charts, deploy, upload API
+- [x] Stage 5: Next.js static site: home + case-study pages (5 tabs)
+- [x] Stage 6: charts everywhere, Methods Lab, How it works
+- [x] Stage 7: light/dark polish, mobile layout, Vercel config
+- [x] Stage 8: optional FastAPI upload (`api/`) + `/scan` page
+
+![Home page](docs/screenshots/home.jpg)
+![Flagged items tab](docs/screenshots/flagged-items.jpg)
+![Methods Lab](docs/screenshots/methods-lab.jpg)
+
+## Website
+
+```bash
+cd web && npm install && npm run dev      # http://localhost:3000
+npm run build                             # static site in web/out
+```
+
+The site is fully static: it only reads JSON from `web/public/data/`, which
+`python build_cases.py` and `python validate.py` write. To regenerate after
+changing the engine, rerun both scripts, then rebuild.
+
+### Deploy to Vercel
+
+`vercel.json` at the repo root tells Vercel to install and build inside
+`web/` and serve `web/out`. Import the GitHub repo at
+vercel.com/new, keep the default settings, and deploy; or run
+`npx vercel --prod` from the repo root after `npx vercel login`.
+
 
 ## Quick start
 

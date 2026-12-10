@@ -28,7 +28,7 @@ export default function TimelineChart({ periods, counts, metric, metricLabel, me
   const mTop = showMetric ? Math.max(...metric!) * 1.15 || 1 : 1;
   const yMetric = linear([0, mTop], [H - m.bottom, m.top]);
   const tt = useTooltip();
-  const every = Math.ceil(periods.length / 12);
+  const every = Math.ceil(periods.length / 7); // ~7 labels fit without overlapping
 
   return (
     <ChartFrame

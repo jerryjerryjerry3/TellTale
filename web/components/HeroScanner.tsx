@@ -64,9 +64,9 @@ export default function HeroScanner() {
         <span className="eyebrow">live scan · first digits</span>
         <span className={`font-mono text-xs ${tvd > 0.09 ? "text-bad" : "text-ok"}`}>TVD {tvd.toFixed(3)}</span>
       </div>
-      <div className="mt-4 grid grid-cols-[7.5rem_1fr] gap-5">
+      <div className="mt-4 grid grid-cols-[6.25rem_1fr] gap-3 sm:grid-cols-[7.5rem_1fr] sm:gap-5">
         {/* The tape of incoming amounts */}
-        <ul className="h-[170px] space-y-1.5 overflow-hidden font-mono text-[13px]" aria-hidden>
+        <ul className="h-[170px] space-y-1.5 overflow-hidden font-mono text-[11.5px] sm:text-[13px]" aria-hidden>
           {tape.map((t, i) => {
             const s = t.v.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
             return (
