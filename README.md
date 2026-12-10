@@ -14,7 +14,7 @@ decides that something is fraud.
 
 - [x] Stage 1: profiling, numeric checks, synthetic data, tests
 - [x] Stage 2: date/ID/cross-column/over-time checks, payments profile
-- [ ] Stage 3: anomaly model, explanations, JSON export
+- [x] Stage 3: anomaly model, explanations, JSON export
 - [ ] Stage 4: validation metrics ("Methods Lab")
 - [ ] Stages 5–8: website, charts, deploy, upload API
 
@@ -24,6 +24,7 @@ decides that something is fraud.
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python generate_fake_data.py --seed 0
 .venv/bin/python -m engine scan data/synthetic/payments.csv --group vendor_id --date date --amount amount --profile payments
+.venv/bin/python build_cases.py        # writes web/public/data/<case>/*.json
 .venv/bin/python -m pytest
 ```
 
@@ -48,3 +49,27 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
 A finding is rated **strongly unusual** only when the p-value is below 0.001
 *and* the effect is large, because with many rows even a tiny harmless
 deviation can produce a small p-value.
+
+### Multiple testing
+
+A scan runs 20+ tests, so a few small p-values are expected by chance alone.
+After all checks run, p-values are adjusted with the Benjamini–Hochberg
+procedure (`engine/fdr.py`), and a rating is lowered if its q-value isn't
+small enough too. When a simulation finds zero hits its p-value is only an
+upper bound (< 1/10,000), so for those we use an exact formula where one
+exists, or a normal approximation of the simulated distribution's tail.
+
+## Anomaly model (`engine/model.py`)
+
+1. **Feature table** per group (e.g. vendor), or per row if there's no group column:
+   Benford and 0/5-ending evidence (as z-scores from per-group tests, so small
+   groups aren't penalised), share of round hundreds, share just under approval
+   limits, variation, largest-vs-median, shares of duplicate / rule-breaking /
+   bulk-inserted records, off-hours share, new-and-busy, climbing amounts,
+   single-approver share, bank-change spikes.
+2. **Shrinkage**: small groups' shares are pulled toward the overall share
+   (`(k + 20·overall) / (n + 20)`), so 2 of 3 isn't treated like 600 of 1,000.
+3. **One-sided robust z-scores** (median/MAD), keeping only the suspicious direction.
+4. **Isolation Forest** (`contamination` 5% for groups, 2% for rows, `random_state` fixed).
+5. **Explanations**: the top 3 features by z-score, written out with the item's
+   actual value and the typical (median) value.

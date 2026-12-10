@@ -25,6 +25,7 @@ class CheckResult:
     status: str  # "ran" or "skipped"
     skip_reason: str | None = None
     p_value: float | None = None
+    q_value: float | None = None  # p-value adjusted for running many tests (Benjamini-Hochberg)
     score: float = 0.0  # 0..1, used to rank findings
     level: str = CONSISTENT
     statistics: dict = field(default_factory=dict)

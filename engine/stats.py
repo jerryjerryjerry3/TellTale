@@ -82,6 +82,8 @@ def histogram_payload(simulated: np.ndarray, observed: float, bins: int = 40) ->
         "counts": [int(c) for c in counts],
         "observed": round(float(observed), 6),
         "reps": int(len(simulated)),
+        "mean": float(simulated.mean()),
+        "sd": float(simulated.std()),
     }
 
 

@@ -21,6 +21,7 @@ from .checks.ids import id_integrity
 from .checks.numeric import NUMERIC_CHECKS, sequence_regularity
 from .checks.payments import bank_change_then_large, just_under_limit, new_vendor_ramp
 from .checks.temporal import change_point
+from .fdr import apply_fdr
 from .profile import Profile, profile_dataframe
 
 
@@ -116,5 +117,6 @@ def scan(df: pd.DataFrame, options: ScanOptions | None = None) -> ScanResult:
             if bank:
                 results.append(bank_change_then_large(data, amount, group, date, bank))
 
+    apply_fdr(results)
     resolved = {"amount": amount, "date": date, "group": group, "bank": bank, "approver": approver}
     return ScanResult(prof, o, results, resolved)

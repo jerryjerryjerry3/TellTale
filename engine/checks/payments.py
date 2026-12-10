@@ -107,7 +107,8 @@ def just_under_limit(
         finding += f" {len(flagged_groups)} {group} value(s) stand out; e.g. {top['group']}: {top['reason']}."
     return CheckResult(
         cid, title, amount, "ran", p_value=best_p, score=score_from_p(best_p, reps), level=level,
-        statistics={"limits": results}, finding=finding,
+        statistics={"limits": results, "p_exact": float(sps.binom.sf(best["under"] - 1, best["neighbourhood"], 1 / 3))},
+        finding=finding,
         caption="Payments just under an approval limit can mean a large bill was split to avoid a second sign-off. "
                 "Bars compare three equal-width price bands around the limit.",
         chart={"type": "limit_bands", "limits": results},
@@ -134,6 +135,13 @@ def trend_permutation_p(amounts: np.ndarray, reps: int, rng: np.random.Generator
     obs = rho(ranks)
     sims = np.array([rho(rng.permutation(ranks)) for _ in range(reps)])
     return obs, stats.empirical_p_value(sims, obs)[0]
+
+
+def trend_exact_p(amounts: np.ndarray) -> float:
+    """One-sided p-value from the textbook Spearman test (used only to refine
+    p-values smaller than the permutation test can resolve)."""
+    res = sps.spearmanr(np.arange(len(amounts)), amounts, alternative="greater")
+    return float(res.pvalue) if not np.isnan(res.pvalue) else 1.0
 
 
 def new_vendor_ramp(
@@ -164,10 +172,12 @@ def new_vendor_ramp(
     feats["ramp_score"] = (robust_z(np.log1p(feats["n"])) + robust_z(np.log1p(feats["total"]))) / 2
 
     candidates = feats[feats["is_new"] & (feats["n"] >= 8) & (feats["ramp_score"] > 1.0)]
-    feats["growth"], feats["growth_p"] = 0.0, 1.0
+    feats["growth"], feats["growth_p"], feats["growth_p_exact"] = 0.0, 1.0, 1.0
     for name in candidates.index:
-        rho, p = trend_permutation_p(early.loc[early[group] == name, amount].to_numpy(), reps, rng)
-        feats.loc[name, ["growth", "growth_p"]] = rho, min(1.0, p * max(len(candidates), 1))
+        amts = early.loc[early[group] == name, amount].to_numpy()
+        rho, p = trend_permutation_p(amts, reps, rng)
+        k = max(len(candidates), 1)  # Bonferroni: we tested k vendors
+        feats.loc[name, ["growth", "growth_p", "growth_p_exact"]] = rho, min(1.0, p * k), min(1.0, trend_exact_p(amts) * k)
     hit = feats.loc[candidates.index]
     hit = hit[(hit["growth"] > 0) & (hit["growth_p"] < 0.01)]
 
@@ -198,7 +208,8 @@ def new_vendor_ramp(
     best_p = float(hit["growth_p"].min()) if len(hit) else None
     return CheckResult(
         cid, title, None, "ran", p_value=best_p, score=score_from_p(best_p, reps) if best_p else 0.0, level=level,
-        statistics={"new_vendors": n_new, "vendors": len(feats), "candidates": len(candidates), "flagged": len(hit)},
+        statistics={"new_vendors": n_new, "vendors": len(feats), "candidates": len(candidates), "flagged": len(hit),
+                    "p_exact": float(hit["growth_p_exact"].min()) if len(hit) else None},
         finding=finding,
         caption="Each dot is a vendor's first 90 days: how many payments it got and how much money. "
                 "A brand-new vendor far to the upper right, with amounts that keep climbing, ramped up much faster than usual.",
