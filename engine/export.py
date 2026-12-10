@@ -126,7 +126,14 @@ def build_items(res: ScanResult, model: ModelResult | None, label_col: str | Non
     if model is None:
         return []
     pct_rank = model.scores.rank(pct=True)
-    q05, q50, q95 = model.table.quantile(0.05), model.table.median(), model.table.quantile(0.95)
+    # Show raw (unshrunk) values where the model used a shrunk version, so the
+    # chart and the reason text quote the same numbers.
+    display = model.table.copy()
+    if model.extra is not None:
+        for col in display.columns:
+            if f"raw_{col}" in model.extra.columns:
+                display[col] = model.extra[f"raw_{col}"].reindex(display.index)
+    q05, q50, q95 = display.quantile(0.05), display.median(), display.quantile(0.95)
 
     # Which checks single out each item?
     hits: dict[str, list[dict]] = {}
@@ -165,7 +172,7 @@ def build_items(res: ScanResult, model: ModelResult | None, label_col: str | Non
             n = 1
             label = f"Row {key}"
         features = [{
-            "name": ft.name, "label": ft.label, "unit": ft.unit, "value": float(model.table.at[key, ft.name]),
+            "name": ft.name, "label": ft.label, "unit": ft.unit, "value": float(display.at[key, ft.name]),
             "typical": float(q50[ft.name]), "low": float(q05[ft.name]), "high": float(q95[ft.name]),
             "z": float(model.z.at[key, ft.name]), "direction": ft.direction,
         } for ft in model.features]
