@@ -31,3 +31,9 @@ export function useJson<T>(url: string): { data: T | null; error: string | null 
 
   return { data, error };
 }
+
+/** Pre-fill the cache, so tabs that fetch a URL get this data instead
+ *  (used by /scan, where the bundle comes from the upload API). */
+export function primeJson(url: string, data: unknown) {
+  cache.set(url, data);
+}

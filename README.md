@@ -36,6 +36,19 @@ The site is fully static: it only reads JSON from `web/public/data/`, which
 `python build_cases.py` and `python validate.py` write. To regenerate after
 changing the engine, rerun both scripts, then rebuild.
 
+### Optional upload API
+
+```bash
+pip install -r api/requirements.txt
+uvicorn api.main:app --reload             # http://localhost:8000/docs
+```
+
+`POST /scan` takes a CSV plus optional `group_col`, `date_col`,
+`amount_col`, `profile` and `reps`, and returns the same JSON bundle the
+case pages read. The website's `/scan` page uses it (set
+`NEXT_PUBLIC_TELLTALE_API` to point at a deployed server, and
+`TELLTALE_ORIGINS` on the server to allow the site). Uploads are not stored.
+
 ### Deploy to Vercel
 
 `vercel.json` at the repo root tells Vercel to install and build inside
