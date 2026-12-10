@@ -151,7 +151,7 @@ def group_features(
         f["new_early_z"] = np.where(is_new, robust_z(np.log1p(early_n)).clip(lower=0), 0.0)
         # Trend: do amounts climb over time? (Spearman, then as a z-score)
         def trend(v: pd.DataFrame) -> float:
-            if len(v) < 8:
+            if len(v) < 8 or v[amount].nunique() < 2:
                 return 0.0
             r = sps.spearmanr(np.arange(len(v)), v.sort_values(date)[amount], alternative="greater")
             return z_from_p(r.pvalue) if not np.isnan(r.pvalue) else 0.0

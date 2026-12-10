@@ -21,6 +21,12 @@ def split_id(s: pd.Series) -> pd.DataFrame:
 def id_integrity(s: pd.Series, column: str, dates: pd.Series | None = None) -> CheckResult:
     cid, title = "id_integrity", "ID sequence integrity"
     present = s.dropna()
+    # Placeholders: a single "ID" shared by many rows (e.g. "Multiple", "0000")
+    # isn't an ID at all, so we set those rows aside instead of calling them reuse.
+    vc = present.astype("string").value_counts()
+    placeholders = vc[(vc >= 10) & (vc > 0.01 * len(present))]
+    if len(placeholders):
+        present = present[~present.astype("string").isin(placeholders.index)]
     n = len(present)
 
     # Duplicates: the same ID used more than once. Later uses are flagged.
@@ -63,6 +69,9 @@ def id_integrity(s: pd.Series, column: str, dates: pd.Series | None = None) -> C
     )
     if backwards_share is not None:
         finding += f" {100 * backwards_share:.2f}% of IDs are out of date order (a later ID dated more than a day earlier)."
+    if len(placeholders):
+        finding += (f" Set aside {int(placeholders.sum()):,} rows whose ID is a shared placeholder ("
+                    + ", ".join(f"'{v}'" for v in placeholders.index[:3]) + ").")
     finding += " Small gaps are normal (voided or cancelled records); reused IDs are worth reviewing."
     return CheckResult(
         cid, title, column, "ran", score=min(1.0, 20 * dup_share + 10 * (backwards_share or 0)), level=level,

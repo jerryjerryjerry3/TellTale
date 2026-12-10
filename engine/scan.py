@@ -18,7 +18,7 @@ from .checks.crosscol import consistency_rules
 from .checks.dates import impossible_dates, timing_clusters
 from .checks.duplicates import exact_and_near_duplicates
 from .checks.ids import id_integrity
-from .checks.numeric import NUMERIC_CHECKS, sequence_regularity
+from .checks.numeric import NUMERIC_CHECKS, repeated_values, sequence_regularity
 from .checks.payments import bank_change_then_large, just_under_limit, new_vendor_ramp
 from .checks.temporal import change_point
 from .fdr import apply_fdr
@@ -85,6 +85,8 @@ def scan(df: pd.DataFrame, options: ScanOptions | None = None) -> ScanResult:
         for check in NUMERIC_CHECKS:
             if check is sequence_regularity:
                 results.append(check(data[col], col, rng=rng))
+            elif check is repeated_values:
+                results.append(check(data[col], col))
             else:
                 results.append(check(data[col], col, reps=o.reps, rng=rng))
 

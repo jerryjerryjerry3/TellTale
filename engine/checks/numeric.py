@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .. import stats
-from .base import CheckResult, rate, score_from_p, skipped
+from .base import CONSISTENT, WORTH_A_LOOK, CheckResult, rate, score_from_p, skipped
 
 BENFORD = np.log10(1 + 1 / np.arange(1, 10))  # P(first digit = d), d = 1..9
 UNIFORM10 = np.full(10, 0.1)
@@ -71,7 +71,7 @@ def benford_first_digit(
         f"First digits of {column} differ from Benford's Law by a TVD of {obs_tvd:.3f} (MAD {mad:.4f}). "
         f"The biggest gap: digit {d} leads {100 * observed[worst]:.1f}% of values vs {100 * BENFORD[worst]:.1f}% expected "
         f"({direction} often than natural data). {stats.describe_p(p, hits, reps)}"
-    )
+    ) + (repetition_note(s) if level != CONSISTENT else "")
     return CheckResult(
         cid, title, column, "ran", p_value=p, score=score_from_p(p, reps), level=level,
         statistics={"n": n, "tvd": obs_tvd, "mad": mad, "orders_of_magnitude": float(orders), "hits": hits, "reps": reps},
@@ -128,7 +128,7 @@ def last_digit_uniformity(
     finding = (
         f"{100 * share05:.1f}% of values in {column} end in 0 or 5 (about 20% expected if last digits were random); "
         f"TVD from uniform is {obs_tvd:.3f}. {stats.describe_p(p, hits, reps)}"
-    )
+    ) + (repetition_note(s) if level != CONSISTENT else "")
     return CheckResult(
         cid, title, column, "ran", p_value=p, score=score_from_p(p, reps), level=level,
         statistics={"n": n, "tvd": obs_tvd, "share_0_or_5": share05, "hits": hits, "reps": reps},
@@ -187,7 +187,7 @@ def round_number_rate(
     finding = (
         f"{100 * obs:.2f}% of values in {column} are exact multiples of 100 ({100 * is_r1000.mean():.2f}% are multiples of 1,000); "
         f"about {100 * expected:.2f}% would be expected by chance. {stats.describe_p(p, hits, reps)}"
-    )
+    ) + (repetition_note(s) if level != CONSISTENT else "")
     return CheckResult(
         cid, title, column, "ran", p_value=p, score=score_from_p(p, reps), level=level,
         statistics={"n": n, "rate_100": obs, "rate_1000": float(is_r1000.mean()), "expected_rate_100": expected,
@@ -229,8 +229,10 @@ def sequence_regularity(
         return skipped(cid, title, column, "Rows appear to be sorted by this column, so the order of values carries no information.")
 
     def stat(v: np.ndarray) -> float:
+        # Repeating a step of 0 just means the same value twice in a row;
+        # the duplicates check covers that, so only non-zero steps count here.
         dd = np.round(np.diff(v), 6)
-        return float(np.mean(dd[1:] == dd[:-1]))
+        return float(np.mean((dd[1:] == dd[:-1]) & (dd[1:] != 0)))
 
     obs = stat(x)
     sims = np.array([stat(rng.permutation(x)) for _ in range(reps)])
@@ -254,4 +256,52 @@ def sequence_regularity(
     )
 
 
-NUMERIC_CHECKS = [benford_first_digit, last_digit_uniformity, round_number_rate, sequence_regularity]
+# --------------------------------------------------------------------------
+# Repeated amounts (number duplication)
+# --------------------------------------------------------------------------
+def repeated_values(s: pd.Series, column: str, top: int = 10, min_n: int = 100) -> CheckResult:
+    """Which exact values occur again and again, and what share of the data are they?
+
+    Many real datasets contain fixed amounts (a $50 fee, a $230 refund). They
+    are usually legitimate, but they break the digit tests' assumptions and
+    can also be the fingerprint of copied or invented records. No p-value:
+    there's no general "natural" rate of repeats to compare against.
+    """
+    cid, title = "repeated_values", "Repeated amounts"
+    x = s.dropna()
+    if len(x) < min_n:
+        return skipped(cid, title, column, f"Only {len(x):,} values; this check needs about {min_n}+.")
+    vc = x.value_counts()
+    if len(vc) < 50:
+        return skipped(cid, title, column, f"Only {len(vc)} distinct values, so repeats are expected (e.g. a count or a rating).")
+    share = float(vc.head(top).sum() / len(x))
+    unique_share = float(len(vc) / len(x))
+    level = WORTH_A_LOOK if share > 0.15 else CONSISTENT
+    tops = [{"value": float(v), "count": int(c), "share": float(c / len(x))} for v, c in vc.head(top).items()]
+    examples = ", ".join(f"{t['value']:,.2f} ({t['count']:,}x)" for t in tops[:4])
+    finding = (f"The {top} most common values of {column} make up {100 * share:.1f}% of all rows "
+               f"(e.g. {examples}); {100 * unique_share:.1f}% of values are unique.")
+    if share > 0.15:
+        finding += (" Fixed amounts like these are often legitimate (fees, refunds, subscriptions), "
+                    "but they also distort Benford and last-digit tests.")
+    return CheckResult(cid, title, column, "ran", score=min(1.0, share), level=level,
+                       statistics={"n": len(x), "top_share": share, "unique_share": unique_share},
+                       finding=finding,
+                       caption="The most frequent exact values. A handful of amounts repeated thousands of times "
+                               "usually means fixed fees or refunds, and sometimes copied records.",
+                       chart={"type": "top_values", "values": tops})
+
+
+def repetition_note(s: pd.Series, top: int = 10) -> str:
+    """Sentence to append to digit-test findings when repeated values dominate."""
+    x = s.dropna()
+    if not len(x):
+        return ""
+    share = x.value_counts().head(top).sum() / len(x)
+    if share > 0.15:
+        return (f" Note: {100 * share:.0f}% of values are just {top} repeated amounts, which alone can produce "
+                "this pattern; see 'Repeated amounts'.")
+    return ""
+
+
+NUMERIC_CHECKS = [benford_first_digit, last_digit_uniformity, round_number_rate, sequence_regularity, repeated_values]

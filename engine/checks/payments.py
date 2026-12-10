@@ -128,6 +128,8 @@ def trend_permutation_p(amounts: np.ndarray, reps: int, rng: np.random.Generator
     """
     ranks = sps.rankdata(amounts)
     order = np.arange(len(ranks))
+    if np.ptp(ranks) == 0:  # every amount identical: no trend to test
+        return 0.0, 1.0
 
     def rho(r: np.ndarray) -> float:
         return float(np.corrcoef(order, r)[0, 1])
@@ -140,6 +142,8 @@ def trend_permutation_p(amounts: np.ndarray, reps: int, rng: np.random.Generator
 def trend_exact_p(amounts: np.ndarray) -> float:
     """One-sided p-value from the textbook Spearman test (used only to refine
     p-values smaller than the permutation test can resolve)."""
+    if np.ptp(amounts) == 0:
+        return 1.0
     res = sps.spearmanr(np.arange(len(amounts)), amounts, alternative="greater")
     return float(res.pvalue) if not np.isnan(res.pvalue) else 1.0
 
@@ -169,7 +173,7 @@ def new_vendor_ramp(
     if approver:
         feats["top_approver_share"] = early.groupby(group)[approver].agg(lambda a: a.value_counts(normalize=True).iloc[0])
     feats["is_new"] = feats["first"] >= start + pd.Timedelta(days=grace_days)
-    feats["ramp_score"] = (robust_z(np.log1p(feats["n"])) + robust_z(np.log1p(feats["total"]))) / 2
+    feats["ramp_score"] = (robust_z(np.log1p(feats["n"])) + robust_z(np.log1p(feats["total"].clip(lower=0)))) / 2
 
     candidates = feats[feats["is_new"] & (feats["n"] >= 8) & (feats["ramp_score"] > 1.0)]
     feats["growth"], feats["growth_p"], feats["growth_p_exact"] = 0.0, 1.0, 1.0

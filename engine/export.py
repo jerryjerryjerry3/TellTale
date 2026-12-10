@@ -157,7 +157,7 @@ def build_items(res: ScanResult, model: ModelResult | None, label_col: str | Non
         if model.mode == "group":
             rows = data.index[data[model.key].astype(str) == item]
             n = int(len(rows))
-            label = f"{model.key} {item}"
+            label = str(item)
             if label_col and n:
                 label = f"{data.at[rows[0], label_col]} ({item})"
         else:

@@ -15,7 +15,7 @@ decides that something is fraud.
 - [x] Stage 1: profiling, numeric checks, synthetic data, tests
 - [x] Stage 2: date/ID/cross-column/over-time checks, payments profile
 - [x] Stage 3: anomaly model, explanations, JSON export
-- [ ] Stage 4: validation metrics ("Methods Lab")
+- [x] Stage 4: validation metrics ("Methods Lab") + Chicago case study
 - [ ] Stages 5–8: website, charts, deploy, upload API
 
 ## Quick start
@@ -73,3 +73,44 @@ exists, or a normal approximation of the simulated distribution's tail.
 4. **Isolation Forest** (`contamination` 5% for groups, 2% for rows, `random_state` fixed).
 5. **Explanations**: the top 3 features by z-score, written out with the item's
    actual value and the typical (median) value.
+
+## Validation (`validate.py`, 10 random seeds)
+
+Each seed generates fresh synthetic data, scans it, and compares the results with
+the answer key. A "clean" copy with every planted problem removed measures false alarms.
+
+| Check | Planted target | Precision | Recall |
+|---|---|---|---|
+| bank_change_large | Bank-detail change (BEC) | 85% | 100% |
+| bank_change_large | BEC payments (rows) | 94% | 100% |
+| cross_column | Edited amounts | 100% | 100% |
+| duplicates | Duplicate invoices | 93% | 100% |
+| id_integrity | Duplicate invoices | 100% | 100% |
+| just_under_limit | Split payments | 100% | 100% |
+| just_under_limit | Split payments (rows) | 97% | 100% |
+| new_vendor_ramp | Shell vendor | 100% | 100% |
+| timing_clusters | Tampered sales rows | 100% | 100% |
+| cross_column | Tampered sales rows | 100% | 99% |
+
+| Planted vendor | Found | In top 10 | Median rank | Right reason in top 3 |
+|---|---|---|---|---|
+| Split payments | 100% | 100% | 3 | 100% |
+| Made-up amounts | 100% | 100% | 5 | 100% |
+| Shell vendor | 100% | 100% | 1 | 100% |
+| Bank-detail change (BEC) | 100% | 100% | 2 | 100% |
+
+- False alarms on clean data: **4.1%** of checks
+  (mostly coincidental same-amount repeats and honest bank changes).
+- Change point found in the exact month in **100%** of seeds.
+- Vendor-level confusion matrix (all seeds): TP 40, FP 44,
+  FN 0, TN 1446. Precision is about 50% by design: the model
+  flags its 5% least-typical vendors for review, and 78% of each top-5 list is planted.
+
+## Real data: City of Chicago payments, 2023
+
+`python data/fetch_chicago.py 2023` downloads the city's public payments
+(57,610 rows). A third of all rows are just ten fixed amounts (refunds and fees
+to individuals), which breaks every digit test's assumptions, so the case study
+covers the 465 recurring vendors paid 12+ times. Payees that don't look like
+organizations are pseudonymized. Benford is consistent there; last digits and
+round hundreds are not, which mostly reflects negotiated whole-dollar fees.
