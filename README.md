@@ -1,5 +1,7 @@
 # TELLTALE
 
+**Live site:** https://telltale-gold.vercel.app
+
 > Every dataset has a fingerprint. TELLTALE finds the ones that don't fit.
 
 An explainable data integrity scanner. A Python engine flags records or groups

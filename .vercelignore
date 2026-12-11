@@ -1,0 +1,13 @@
+# Only the static website in web/ is deployed; the Python engine and the
+# optional API run elsewhere.
+/api/
+/engine/
+/tests/
+/data/
+/docs/
+/*.py
+/requirements.txt
+/.venv/
+web/node_modules/
+web/.next/
+web/out/
